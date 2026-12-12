@@ -1,3 +1,9 @@
+# S20 FE Stock Tune v5.0
+
+App companheiro 5.0.1 com quatro abas, backup SQLite via seletor do Android, intervalo do Painel Vivo de 2 a 300 segundos e gráficos interativos de temperatura e corrente. O firmware Samsung usa um limiar de 230 ms no botão lateral. O Super Eco escurece os wallpapers de forma reversível. O QR Code continua ativo e as redes de roaming são escolhidas no app.
+
+Ação do Magisk abre o painel. Em Controles, selecione as duas redes Wi-Fi salvas e ajuste o intervalo das consultas. Em Bateria, toque no gráfico para inspecionar uma amostra. Use o ZIP da release para instalar.
+
 # S20 FE Stock Tune (Ultimate Edition)
 
 [![Release](https://img.shields.io/github/v/release/i9Yuri/s20fe-stock-tune?color=blue&style=flat-square)](https://github.com/i9Yuri/s20fe-stock-tune/releases)

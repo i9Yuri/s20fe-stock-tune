@@ -1,0 +1,13 @@
+# SurfaceFlinger & 120Hz early-boot offsets (lidos antes do SurfaceFlinger iniciar)
+debug.sf.early_phase_offset_ns=500000
+debug.sf.early_app_phase_offset_ns=500000
+debug.sf.early_gl_phase_offset_ns=3000000
+debug.sf.early_gl_app_phase_offset_ns=15000000
+debug.sf.high_fps_early_phase_offset_ns=500000
+debug.sf.high_fps_early_gl_phase_offset_ns=3000000
+debug.sf.high_fps_late_app_phase_offset_ns=1000000
+debug.sf.latch_unsignaled=1
+
+# Margens ampliadas do ART Garbage Collector para reduzir pausas na UI da camera
+dalvik.vm.heapminfree=4m
+dalvik.vm.heapmaxfree=16m

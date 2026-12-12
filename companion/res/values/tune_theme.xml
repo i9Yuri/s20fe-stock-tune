@@ -1,0 +1,21 @@
+<resources>
+    <color name="tune_canvas">#050607</color>
+    <color name="tune_surface">#121619</color>
+    <color name="tune_border">#374146</color>
+    <color name="tune_text">#F0F4F6</color>
+    <color name="tune_muted">#B7C2C8</color>
+    <color name="tune_accent">#79DFFE</color>
+    <color name="tune_selected">#17313B</color>
+    <color name="tune_pressed">#5B79DFFE</color>
+    <color name="tune_error">#FFC0AF</color>
+    <color name="tune_temperature">#FFD08A</color>
+    <style name="TuneTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tune_canvas</item>
+        <item name="android:colorAccent">@color/tune_accent</item>
+        <item name="android:statusBarColor">@color/tune_canvas</item>
+        <item name="android:navigationBarColor">@color/tune_canvas</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

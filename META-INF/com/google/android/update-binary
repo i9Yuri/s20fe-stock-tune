@@ -8,21 +8,20 @@ ui_print() {
 
 ui_print "**************************************************"
 ui_print "*      S20 FE Stock Tune - Ultimate Edition      *"
-ui_print "*                 Versão 4.1                     *"
+ui_print "*                 Versão 5.0                     *"
 ui_print "*            Antigravity Engine                  *"
 ui_print "**************************************************"
 
 [ -z "$MODPATH" ] && MODPATH="/data/adb/modules/s20fe_stock_tune"
 mkdir -p "$MODPATH"
 
-# Remove versões legadas se existirem
-rm -rf "/data/adb/modules/s20fe_oneui5_stock_optimizer" 2>/dev/null
-rm -rf "/data/adb/modules/s20fe_wraith_optimizer" 2>/dev/null
-
-unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null 2>&1
+unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null 2>&1 || {
+    ui_print "- Falha ao extrair o módulo."
+    exit 1
+}
 chmod -R 755 "$MODPATH"
 chmod 755 "$MODPATH/service.sh"
 
 ui_print "- Módulo instalado com sucesso em $MODPATH"
-ui_print "- Otimizações v4.1 ativas e persistentes em cada boot."
+ui_print "- Otimizações v5.0 ativas e persistentes em cada boot."
 exit 0

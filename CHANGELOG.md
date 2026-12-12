@@ -1,6 +1,39 @@
+## v5.0 · 2026-12-12
+
+App companheiro 5.0.1 com quatro abas, backup SQLite via seletor do Android, intervalo do Painel Vivo de 2 a 300 segundos e gráficos interativos de temperatura e corrente. O firmware Samsung usa um limiar de 230 ms no botão lateral. O Super Eco escurece os wallpapers de forma reversível. O QR Code continua ativo e as redes de roaming são escolhidas no app.
+
 # Changelog
 
 Todas as alterações notáveis deste projeto serão documentadas neste arquivo.
+
+## [4.4] - 2026-12-03
+
+### Corrigido
+- **Estabilidade de Áudio Bluetooth (Zero Cortes / Underruns):**
+  - Desativado A2DP Hardware Offload (`persist.bluetooth.a2dp_offload.disabled=true` em `system.prop` e `service.sh`), eliminando conflitos de buffer/handoff entre offload Qualcomm e `ViPER4Android-RE`.
+  - Incluídos `android.hardware.bluetooth@1.0-service-qti` e `com.android.bluetooth` em `boost_critical_daemons()` (`nice -20`).
+  - Adicionados `com.llsl.viper4android` e `com.google.android.apps.youtube.music` à whitelist do Doze (`dumpsys deviceidle whitelist`), impedindo congelamento/throttling com a tela desligada.
+  - `wifi_roam.sh` agora evita varreduras Wi-Fi não críticas (`> -74 dBm`) enquanto há reprodução ativa via Bluetooth A2DP, evitando interferência no rádio compartilhado de 2.4 GHz.
+
+## [4.3] - 2026-12-03
+
+### Corrigido & Otimizado
+- **GPU Adreno 650 Power Collapse em Repouso & Deep Sleep:** `force_bus_on`, `force_rail_on` e `force_clk_on` agora permanecem em `0` no boot e ao sair da câmera (`restore_idle_clocks`), ativando `=1` exclusivamente durante o preview ativo da câmera (`boost_camera_preview`). Mantém `idle_timer=80ms` para rolagem suave a 120Hz sem travar barramento e tensão de GPU 24/7.
+- **Detecção Real de Sono Profundo (`mWakefulness=Dozing`):** Correção do sentinela periódico para tratar tanto `Asleep` quanto `Dozing` como tela desligada (`! grep -q "mWakefulness=Awake"`), zerando atividade em AOD/Doze.
+- **Proteção de Apps em Cache + Câmera Cold Start (`trim_apps_if_low_mem`):** Em vez de disparar `am kill-all` sempre que `CmaFree < 30MB`, a liberação de processos em cache ocorre somente quando `MemAvailable < 700MB` ou `(RbinFree + CmaFree) < 120MB`; removido também o `drop_caches=3` do pós-boot e calibrado `vfs_cache_pressure=60`.
+- **Controlador UFS 3.1 a 300 MHz na Câmera:** `boost_camera_preview` eleva `1d84000.ufshc/min_freq` para `300000000` (300 MHz) ao abrir a câmera/gravar, retornando a `37500000` ao fechar.
+- **Defesa contra Reset do HyperHAL no Wake (`apply_awake_sched_profile`):** Reaplicação de `schedutil` (`up=500us`, `down=10000us`), `top-app/schedtune.boost=10` e `input_booster` ao sair da câmera e no ciclo com tela acesa; `super_eco.sh off` alinhado para restaurar os mesmos patamares (`up=500us`, `rtg_boost_freq=1478400/1555200`, `force_*_on=0`).
+- **Wi-Fi Roam Anti Ping-Pong (`wifi_roam.sh`):** Exige 2 leituras fracas seguidas (`streak`) para `WEAK_RSSI < -65 dBm` ou link lento (`< -60 dBm` com `<= 30 Mbps`), troca imediata apenas em sinal crítico (`<= -74 dBm`), ganho mínimo de `14 dBm` (`10 dBm` em crítico) e cooldown pós-troca ampliado para `60s`.
+
+## [4.2] - 2026-11-27
+
+### Adicionado
+- **Modo Super Economia de Bateria Ativável (`super_eco.sh` + `action.sh` + `SuperEcoTile.apk`):**
+  - Modo sob demanda (desligado por padrão no boot) com acionamento por botão nativo **Super Eco** nos Ajustes Rápidos da One UI (`SuperEcoTile.apk`, instalado automaticamente no boot pelo `service.sh`) ou via botão *Action* do Magisk.
+  - **Tela & AOD:** Fixa taxa de atualização em `60Hz` e desativa Always On Display (`aod_mode=0`), restaurando os valores anteriores ao pausar.
+  - **Hardware Snapdragon 865 / Adreno 650:** Limita tetos de CPU (`policy0` 1.51GHz, `policy4` 1.48GHz, `policy7` 1.38GHz), contém `foreground/cpus` em `0-5`, reduz teto da GPU para 400MHz, desliga `force_bus_on`/`force_rail_on`/`force_clk_on` com `idle_timer=50ms`, ajusta `schedutil` (`10ms`/`1ms`) e reduz Input Booster.
+  - **Rádios & Disco:** Desativa `mobile_data_always_on`, `wifi_scan_always_enabled` e `ble_scan_always_enabled` (mantendo Wi-Fi, dados e áudio Bluetooth funcionais), habilita `cached_apps_freezer` e espaça `dirty_writeback_centisecs` para `1500` (15s).
+  - **Proteção Total de Música e Câmera:** Não utiliza o `low_power` restritivo da Samsung; em standby (`mWakefulness=Asleep`), o sentinela verifica se há áudio tocando (`dumpsys audio`) antes de acelerar o Doze, garantindo música contínua com a tela desligada. Ao abrir a câmera, libera temporariamente os tetos de CPU/GPU e reaplica o Super Eco ao fechar.
 
 ## [4.1] - 2026-11-17
 

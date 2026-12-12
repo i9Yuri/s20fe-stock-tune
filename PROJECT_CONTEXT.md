@@ -6,7 +6,7 @@ Documento mestre de especificação técnica, governança e arquitetura para man
 
 ## 1. Visão Geral e Objetivo do Sistema
 
-O **S20 FE Stock Tune** é um módulo para gerenciadores de root (Magisk, KernelSU, APatch) projetado especificamente para o hardware do **Samsung Galaxy S20 FE 5G (Snapdragon 865 - SM-G780G / r8q, 8GB RAM)** rodando a ROM de fábrica **Stock One UI 5.1 (Android 13)**.
+O **S20 FE Stock Tune** é um módulo para gerenciadores de root (Magisk, KernelSU, APatch) projetado especificamente para o hardware do **Samsung Galaxy S20 FE 5G (Snapdragon 865 - SM-G780G / r8q, 6GB RAM)** rodando a ROM de fábrica **Stock One UI 5.1 (Android 13)**.
 
 ### Problema Central que Resolve
 A Stock ROM original da Samsung impõe estrangulamentos severos de latência e alocação de recursos:
@@ -34,12 +34,21 @@ s20fe-stock-tune/
 │               └── updater-script    # Gatilho de compatibilidade Magisk (#MAGISK)
 ├── dist/                    # Saída compilada de pacotes .zip (ignorado no git)
 ├── .gitignore               # Regras de exclusão do Git
-├── build.sh                 # Script automatizado de empacotamento do módulo .zip
+├── action.sh                # Gatilho de toggle no Magisk Manager
+├── build.sh                 # Script automatizado de empacotamento do módulo .zip e APK
 ├── CHANGELOG.md             # Histórico detalhado de alterações por versão
+├── companion/               # Código-fonte Java do Quick Settings Tile (SuperEcoTile.apk)
+├── customize.sh             # Permissões explícitas na instalação do Magisk
+├── install_adb.sh           # Instalador 1-clique via ADB + Magisk
 ├── module.prop              # Metadados e identificação para o gerenciador Magisk
 ├── PROJECT_CONTEXT.md       # Este documento mestre de arquitetura
 ├── README.md                # Documentação técnica pública e guia de instalação
-└── service.sh               # Daemon sentinela e orquestrador de calibração em boot
+├── service.sh               # Daemon sentinela e orquestrador de calibração em boot
+├── super_eco.sh             # Controle do modo Super Economia de Bateria (on/off/toggle)
+├── system.prop              # Propriedades early-boot do SurfaceFlinger e ART GC
+├── tests/                   # Suíte de testes unitários (service, super_eco, wifi_roam)
+├── uninstall.sh             # Limpeza segura do Super Eco e remoção do APK companheiro
+└── wifi_roam.sh             # Sentinela automático de troca de Wi-Fi (sala <-> quarto)
 ```
 
 ---
@@ -50,12 +59,12 @@ O script principal (`service.sh`) atua em duas etapas complementares:
 
 ### Etapa 1 — Calibração Pós-Boot (Executada uma única vez)
 1. **Aguardar Boot Completo:** O script aguarda `sys.boot_completed=1` com timeout de segurança de 90 segundos.
-2. **CPU & EAS Schedtune:** Ajusta `up_rate_limit_us=1000` (1ms) em `cpu0` (LITTLE) e `cpu4` (BIG); eleva `schedtune.prefer_idle=1` e `schedtune.boost=10` no cgroup `top-app`.
-3. **GPU Adreno 650:** Altera `/sys/class/kgsl/kgsl-3d0/idle_timer` para 80ms, evitando queda brusca de clock de renderização durante rolagens a 120Hz.
-4. **SurfaceFlinger:** Aplica offsets de renderização e habilita `latch_unsignaled` contra micro-jitter.
-5. **Kernel VM & RAM Contígua:** Configura `min_free_kbytes=65536` (64MB), `watermark_scale_factor=50`, `watermark_boost_factor=0`, `dirty_expire=500` (5s), `dirty_writeback=1000` (10s) e ZRAM `page-cluster=0`.
-6. **SLMK & Multitarefa:** Habilita política de retenção (`use_bg_keeping_policy=true`), `dha_cached_min=16`, `swap_free_low_percentage=15` e DHA para 32 apps.
-7. **Armazenamento UFS 3.1 & MicroSD:** Altera `/sys/block/sd*/queue/scheduler` para `deadline` (`read_expire=100ms`, `write_expire=1000ms`, `rq_affinity=2`, `nr_requests=256`, `iostats=0`). MicroSD com readahead de 1024KB.
+2. **CPU & EAS Schedtune:** Ajusta `up_rate_limit_us=500` (0.5ms) e `down_rate_limit_us=10000` (10ms) nos núcleos, eleva `schedtune.prefer_idle=1` e `schedtune.boost=10` no cgroup `top-app`, com reaplicação em tela acesa via `apply_awake_sched_profile` contra resets do HyperHAL ao acordar.
+3. **GPU Adreno 650:** Altera `/sys/class/kgsl/kgsl-3d0/idle_timer` para 80ms em repouso e libera `force_bus_on`/`force_rail_on`/`force_clk_on` (`0`) fora da câmera para permitir power collapse, ativando-os apenas em preview ativo.
+4. **SurfaceFlinger:** Aplica offsets de renderização e habilita `latch_unsignaled` contra micro-jitter (sem `disable_backpressure`).
+5. **Kernel VM & RAM Contígua:** Configura `min_free_kbytes=65536` (64MB), `watermark_scale_factor=50`, `watermark_boost_factor=0`, `vfs_cache_pressure=60`, `swappiness=40`, `dirty_expire=500` (5s), `dirty_writeback=1000` (10s) e ZRAM `page-cluster=0`.
+6. **SLMK & Multitarefa:** Calibração para 6GB RAM reais (`dha_cached_max=14`, `dha_empty_max=10`, `use_bg_keeping_policy=false`, `dha_cached_min=8`, `swap_free_low_percentage=25`).
+7. **Armazenamento UFS 3.1:** Altera `/sys/block/sd*/queue/scheduler` para `deadline` (`read_expire=100ms`, `write_expire=1000ms`, `rq_affinity=2`, `nr_requests=256`, `iostats=0`).
 8. **Input Booster:** Parametriza `/sys/class/input_booster/touch/head` para 1.80GHz imediato nos núcleos Big (`200 1804800 1017 2 5`).
 9. **Rede TCP:** Define `tcp_no_metrics_save=1`, `tcp_slow_start_after_idle=0`, `tcp_fastopen=3` e backlog ampliado.
 10. **Telemetria:** Desativa daemons `cnss_diag`, `ipacm-diag` e buffers de rastreamento `Perfetto`.
@@ -83,7 +92,7 @@ O script principal (`service.sh`) atua em duas etapas complementares:
 * **Dispositivo Alvo Estrito:** Samsung Galaxy S20 FE 5G (`SM-G780G` / `r8q`).
 * **SoC:** Qualcomm Snapdragon 865 (SM8250 - 1x Prime Kryo 585 @ 2.84GHz, 3x Gold Kryo 585 @ 2.42GHz, 4x Silver Kryo 585 @ 1.80GHz).
 * **GPU:** Adreno 650.
-* **Memória RAM:** 8GB LPDDR5.
+* **Memória RAM:** 6GB LPDDR5 (`MemTotal` ~5.5 GB + 512 MB Rbin).
 * **Armazenamento:** 128GB UFS 3.1.
 * **Sistema Operacional:** Stock One UI 5.1 baseada em Android 13 (`G780GXXSHEYJ1`, CSC `ZTO`). Kernel Linux 4.19.113.
 * **Gerenciador de Root Suportado:** Magisk v24+ (testado em v28/v31), KernelSU v0.9+, APatch.
@@ -135,6 +144,15 @@ O script principal (`service.sh`) atua em duas etapas complementares:
 ---
 
 ## 7. Histórico de Versões e Decisões Críticas Recentes
+
+* **v4.3 (2026-12-03):**
+  - GPU Adreno 650 power collapse em repouso/Doze (`force_bus_on/rail_on/clk_on=0` no boot e `restore_idle_clocks`, ligando somente em preview da câmera).
+  - Detecção correta de `Dozing` junto a `Asleep` no loop de manutenção (`detect_screen_asleep`), zero `pm` spam e proteção seletiva de RAM/ION na câmera (`trim_apps_if_low_mem`).
+  - Boost do controlador UFS 3.1 (`1d84000.ufshc` a 300 MHz) na câmera, `vfs_cache_pressure=60`, defesa de `schedutil/down_rate_limit_us=10000` e `top-app/schedtune.boost=10` contra reset do HyperHAL, e anti-ping-pong com confirmação em 2 leituras + cooldown 60s em `wifi_roam.sh`.
+
+* **v4.2 (2026-11-27):**
+  - Adição do modo ativável **Super Economia de Bateria** (`super_eco.sh`, `action.sh`) e do companion app **Quick Settings Tile** (`SuperEcoTile.apk`) para ligar/desligar com 1 toque na barra da One UI.
+  - Desligado por padrão no boot (`s20fe.super_eco=0`); reduz tela para 60Hz, desativa AOD e scans de background, contém tetos de CPU/GPU e `force_*_on`, preservando música com tela desligada e liberando hardware ao abrir a câmera.
 
 * **v4.1 (2026-11-17):**
   - Otimização cirúrgica para fluidez máxima na alternância entre lentes (0.5x, 1.0x, 3.0x).
